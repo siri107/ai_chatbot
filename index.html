@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e-Clinic AI Medical Assistant</title>
+    <style>
+         :root {
+            --primary: #2a6b8c;
+            --primary-light: #e0f0f7;
+            --secondary: #4caf50;
+            --danger: #f44336;
+            --dark: #333;
+            --light: #f4f4f4;
+            --grey: #777;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: var(--dark);
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 15px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        #chatbox {
+            height: 400px;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            max-width: 80%;
+            padding: 12px 15px;
+            border-radius: 18px;
+            animation: fadeIn 0.3s ease-in;
+        }
+        
+        .bot-message {
+            align-self: flex-start;
+            background-color: var(--primary-light);
+            color: var(--dark);
+            border-bottom-left-radius: 5px;
+        }
+        
+        .user-message {
+            align-self: flex-end;
+            background-color: var(--primary);
+            color: white;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .option-btn {
+            background-color: white;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        
+        .option-btn:hover {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        #user-input {
+            display: flex;
+            border-top: 1px solid #ddd;
+            padding: 15px;
+        }
+        
+        #user-input input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            margin-right: 10px;
+        }
+        
+        #send-btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        
+        #send-btn:hover {
+            background-color: #1f5a78;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        #prescription-container {
+            padding: 30px;
+        }
+        
+        .prescription-header {
+            text-align: center;
+            margin-bottom: 25px;
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 10px;
+        }
+        
+        .prescription-body {
+            font-size: 0.95rem;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        
+        th {
+            background-color: var(--primary-light);
+        }
+        
+        .advice-list {
+            list-style-position: inside;
+            margin: 15px 0;
+        }
+        
+        .disclaimer {
+            font-size: 0.8rem;
+            color: var(--grey);
+            margin-top: 25px;
+            font-style: italic;
+        }
+        
+        #print-btn {
+            background-color: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 5px;
+            cursor: pointer;
+            display: block;
+            margin: 20px auto;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #prescription-container,
+            #prescription-container * {
+                visibility: visible;
+            }
+            #prescription-container {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+            }
+            #print-btn {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>e-Clinic AI Assistant</h1>
+            <p>Describe your symptoms. I will help generate a report for your doctor.</p>
+            <p><small>Remember: I am not a licensed physician. Always consult a doctor.</small></p>
+        </header>
+
+        <div id="chatbox"></div>
+
+        <div id="user-input">
+            <input type="text" id="user-input-field" placeholder="Type your answer or select an option above...">
+            <button id="send-btn">Send</button>
+        </div>
+
+        <div id="prescription-container" class="hidden">
+            <!-- Prescription will be generated here by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        // ===== DISEASE & QUESTION DATASET =====
+        const diseaseData = {
+            "Headache": {
+                questions: [{
+                    text: "When did the headache begin?",
+                    key: "onset",
+                    options: ["Less than 24 hours ago (Sudden)", "1-2 days ago", "More than 3 days ago (Gradual)"]
+                }, {
+                    text: "How severe is the pain on a scale of 0 to 10?",
+                    key: "severity",
+                    options: ["1-3 (Mild, annoying)", "4-6 (Moderate, disrupts concentration)", "7-10 (Severe, debilitating)"]
+                }, {
+                    text: "What does the pain feel like?",
+                    key: "character",
+                    options: ["Throbbing or pulsating", "Dull, constant ache", "Sharp or stabbing", "Feeling of tightness or pressure"]
+                }, {
+                    text: "Where is the pain located?",
+                    key: "location",
+                    options: ["Both sides of the head (All over)", "Forehead or behind the eyes", "One side of the head (Temple)", "Back of the head and neck"]
+                }],
+                assessments: ["Migraine", "Tension Headache", "Cluster Headache", "Sinus Headache"]
+            },
+            "Fever & Body Ache": {
+                questions: [{
+                    text: "What is your current temperature?",
+                    key: "feverLevel",
+                    options: ["I don't know", "Below 100.4°F (38°C) - Low-grade", "100.4°F to 102.2°F (38-39°C) - Moderate", "Above 102.2°F (39°C) - High"]
+                }, {
+                    text: "How long have you had the fever?",
+                    key: "feverDuration",
+                    options: ["Less than 24 hours", "1-3 days", "More than 3 days"]
+                }, {
+                    text: "Are you experiencing any of the following?",
+                    key: "associatedFever",
+                    options: ["Cough", "Runny/Stuffy Nose", "Sore Throat", "Chills and Sweats", "Nausea/Vomiting", "None of the above"]
+                }],
+                assessments: ["Viral Rhinopharyngitis (Common Cold)", "Influenza (Flu)", "COVID-19 (Suspected)", "Other Viral Infection"]
+            },
+            "Cough & Cold": {
+                questions: [{
+                    text: "What kind of cough do you have?",
+                    key: "coughType",
+                    options: ["Dry, hacking cough", "Cough with phlegm (productive)", "Cough that worsens at night"]
+                }, {
+                    text: "How is your nasal discharge?",
+                    key: "nasalDischarge",
+                    options: ["Clear and watery", "Thick and colored (yellow/green)", "Stuffy nose with little discharge"]
+                }, {
+                    text: "How long have you had these symptoms?",
+                    key: "coldDuration",
+                    options: ["Less than 3 days", "3-10 days", "More than 10 days"]
+                }],
+                assessments: ["Viral Rhinopharyngitis (Common Cold)", "Acute Sinusitis", "Allergic Rhinitis", "Acute Bronchitis"]
+            }
+            // ... Add other diseases (Sore Throat, Stomach Issue, etc.) following the same structure.
+            // For brevity in this example, only 3 are shown.
+        };
+
+        // ===== STATE MANAGEMENT =====
+        let currentState = {
+            currentDisease: null,
+            currentQuestionIndex: 0,
+            userResponses: {}
+        };
+
+        // ===== DOM ELEMENTS =====
+        const chatbox = document.getElementById('chatbox');
+        const userInputField = document.getElementById('user-input-field');
+        const sendBtn = document.getElementById('send-btn');
+        const prescriptionContainer = document.getElementById('prescription-container');
+
+        // ===== INITIALIZE CHAT =====
+        function initChat() {
+            appendMessage("bot", "Hello. I am an AI medical assistant. I am here to help you describe your symptoms and generate a structured report for your healthcare provider. Please remember, I am not a licensed physician. This is for informational purposes only and you must consult a real doctor for a diagnosis and treatment.");
+            setTimeout(() => askInitialQuestion(), 1000);
+        }
+
+        function askInitialQuestion() {
+            const initialOptions = Object.keys(diseaseData);
+            appendMessage("bot", "Let's begin. What brings you in today? Please describe your primary symptom.", initialOptions);
+        }
+
+        // ===== CHAT FUNCTIONS =====
+        function appendMessage(sender, text, options = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+            messageDiv.classList.add(sender === 'bot' ? 'bot-message' : 'user-message');
+            messageDiv.textContent = text;
+
+            chatbox.appendChild(messageDiv);
+
+            if (options && sender === 'bot') {
+                const optionsDiv = document.createElement('div');
+                optionsDiv.classList.add('options');
+
+                options.forEach(option => {
+                    const button = document.createElement('button');
+                    button.classList.add('option-btn');
+                    button.textContent = option;
+                    button.addEventListener('click', () => handleOptionClick(option));
+                    optionsDiv.appendChild(button);
+                });
+                chatbox.appendChild(optionsDiv);
+            }
+
+            chatbox.scrollTop = chatbox.scrollHeight;
+        }
+
+        function handleOptionClick(option) {
+            appendMessage("user", option);
+            processUserInput(option);
+        }
+
+        function processUserInput(input) {
+            if (!currentState.currentDisease) {
+                // User is selecting their initial symptom
+                if (diseaseData[input]) {
+                    currentState.currentDisease = input;
+                    currentState.userResponses['primarySymptom'] = input;
+                    currentState.currentQuestionIndex = 0;
+                    askNextQuestion();
+                } else {
+                    appendMessage("bot", "I'm not sure I understand. Please select one of the common symptoms listed below to get started.", Object.keys(diseaseData));
+                }
+            } else {
+                // User is answering a follow-up question
+                const currentDisease = diseaseData[currentState.currentDisease];
+                const currentQuestion = currentDisease.questions[currentState.currentQuestionIndex];
+                currentState.userResponses[currentQuestion.key] = input;
+
+                currentState.currentQuestionIndex++;
+
+                if (currentState.currentQuestionIndex < currentDisease.questions.length) {
+                    setTimeout(askNextQuestion, 600);
+                } else {
+                    setTimeout(generatePrescription, 1000);
+                }
+            }
+        }
+
+        function askNextQuestion() {
+            const currentDisease = diseaseData[currentState.currentDisease];
+            const nextQuestion = currentDisease.questions[currentState.currentQuestionIndex];
+            appendMessage("bot", nextQuestion.text, nextQuestion.options);
+        }
+
+        // ===== PRESCRIPTION GENERATION =====
+        function generatePrescription() {
+            const disease = currentState.currentDisease;
+            const assessments = diseaseData[disease].assessments;
+
+            appendMessage("bot", "Thank you. I have gathered your information. Generating a summary and sample prescription based on your inputs...");
+
+            // Hide chat interface
+            document.getElementById('user-input').classList.add('hidden');
+            chatbox.classList.add('hidden');
+
+            // Show and populate prescription container
+            prescriptionContainer.classList.remove('hidden');
+
+            const consultationId = 'AI-' + Math.floor(1000 + Math.random() * 9000);
+            const today = new Date().toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            }).replace(/ /g, '-');
+
+            prescriptionContainer.innerHTML = `
+                <div class="prescription-header">
+                    <h2>e-Clinic</h2>
+                    <h3>Telemedicine Consultation Report</h3>
+                </div>
+                <div class="prescription-body">
+                    <p><strong>Date:</strong> ${today}</p>
+                    <p><strong>Patient Name:</strong> <span contenteditable="true">[Please Enter Name]</span></p>
+                    <p><strong>Age / Sex:</strong> <span contenteditable="true">[Age] / [Sex]</span></p>
+                    <p><strong>Doctor:</strong> AI Medical Assistant (For review by Dr. <span contenteditable="true">[Doctor's Name]</span>)</p>
+                    <p><strong>Consultation ID:</strong> ${consultationId}</p>
+
+                    <hr style="margin: 20px 0;">
+
+                    <p><strong>Presenting Complaint:</strong> ${currentState.userResponses.primarySymptom}.</p>
+                    <p><strong>History of Presenting Illness:</strong> Based on the user's reported symptoms of ${Object.values(currentState.userResponses).slice(1).join(', ')}.</p>
+
+                    <p><strong>Assessment (AI-Generated Considerations):</strong></p>
+                    <ul>
+                        ${assessments.map(a => `<li>${a}</li>`).join('')}
+                    </ul>
+
+                    <p><strong>R<small>x</small></strong></p>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>S.No</th>
+                                <th>Medication Name</th>
+                                <th>Dosage</th>
+                                <th>Frequency</th>
+                                <th>Duration</th>
+                                <th>Instructions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>1.</td>
+                                <td>Tab. Paracetamol</td>
+                                <td>650 mg</td>
+                                <td>SOS</td>
+                                <td>3 days</td>
+                                <td>For fever and pain.</td>
+                            </tr>
+                            <tr>
+                                <td>2.</td>
+                                <td>Other Medication</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td>-</td>
+                                <td><span contenteditable="true">[Doctor to prescribe based on diagnosis]</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p><strong>Non-Pharmacological Advice:</strong></p>
+                    <ul class="advice-list">
+                        <li>Take adequate rest.</li>
+                        <li>Maintain good hydration. Drink plenty of fluids.</li>
+                        <li>Eat a light, nutritious diet.</li>
+                        <li><span contenteditable="true">[Additional advice specific to condition]</span></li>
+                    </ul>
+
+                    <p><strong>Follow Up:</strong></p>
+                    <ul class="advice-list">
+                        <li>If symptoms worsen or persist, consult a physician immediately.</li>
+                        <li>For emergency symptoms, seek urgent medical care.</li>
+                    </ul>
+
+                    <p class="disclaimer">
+                        <strong>Disclaimer:</strong> This is an AI-generated summary for informational purposes only. It is not a substitute for professional medical advice, diagnosis, or treatment. Always seek the advice of your physician or other qualified health provider with any questions you may have regarding a medical condition. Never disregard professional medical advice or delay in seeking it because of something you have read in this document.
+                    </p>
+
+                    <p>(Doctor's E-Signature)<br>
+                    <strong>AI Medical Assistant</strong><br>
+                    (For and on behalf of e-Clinic)</p>
+                </div>
+                <button id="print-btn">Print Prescription</button>
+            `;
+
+            document.getElementById('print-btn').addEventListener('click', () => window.print());
+        }
+
+        // ===== EVENT LISTENERS =====
+        sendBtn.addEventListener('click', handleTextInput);
+        userInputField.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleTextInput(); });
+
+        function handleTextInput() {
+            const userText = userInputField.value.trim();
+            if (userText) {
+                appendMessage("user", userText);
+                userInputField.value = '';
+                processUserInput(userText);
+            }
+        }
+
+        // ===== START THE CHAT =====
+        initChat();
+    </script>
+</body>
+
+</html>
